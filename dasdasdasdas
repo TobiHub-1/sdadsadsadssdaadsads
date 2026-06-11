@@ -1,0 +1,607 @@
+-- // Script Path: game:GetService("ReplicatedStorage").Modules.InventoryModule
+
+-- https://lua.expert/
+local t = {
+	GUI = {},
+	MyInventory = {}
+}
+local Sync = require(game:GetService("ReplicatedStorage"):WaitForChild("Database"):WaitForChild("Sync"))
+local WindowService = require(game:GetService("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild("WindowService"))
+local ProfileData = require(game:GetService("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild("ProfileData"))
+local t2 = { "Weapons", "Effects", "Perks", "Emotes", "Radios", "Pets" }
+local t3 = {
+	Weapons = true,
+	Pets = true
+}
+local t4 = {
+	Christmas = true,
+	Halloween = true
+}
+local Rarities = Sync.Rarities
+local ItemModule = require(game.ReplicatedStorage.Modules.ItemModule)
+function t.CreateBlankInventoryTable() --[[ Line: 19 ]]
+	return {
+		Weapons = {
+			Current = {},
+			Classic = {},
+			Christmas = {},
+			Halloween = {}
+		},
+		Effects = {
+			Current = {}
+		},
+		Perks = {
+			Current = {}
+		},
+		Emotes = {
+			Current = {}
+		},
+		Radios = {
+			Current = {}
+		},
+		Pets = {
+			Current = {}
+		}
+	}
+end
+function t.CreateBlankTradeInventoryTable() --[[ Line: 45 ]]
+	return {
+		Weapons = {
+			Current = {}
+		},
+		Pets = {
+			Current = {}
+		}
+	}
+end
+function t.CreateBlankInventorySort(p1) --[[ Line: 56 ]]
+	local t = {}
+	for k, v in pairs(p1) do
+		t[k] = {}
+		for k2, v2 in pairs(p1[k]) do
+			t[k][k2] = {}
+		end
+	end
+	return t
+end
+function t.CreateBlankInventory(p1) --[[ Line: 68 | Upvalues: t (copy) ]]
+	local t2 = {}
+	t2.Data = p1 == "Trading" and t.CreateBlankTradeInventoryTable() or t.CreateBlankInventoryTable()
+	t2.Sort = t.CreateBlankInventorySort(t2.Data)
+	return t2
+end
+function t.CreateNewItemData(p1, p2, p3) --[[ Line: 75 | Upvalues: Sync (copy) ]]
+	local v1 = if p3 == "Emotes" or p3 == "Toys" then Sync.Emotes[p1] or Sync.Toys[p1] else Sync[p3][p1]
+	if v1 == nil then
+		print("ERROR LOADING ITEM: " .. p1, p3, p2)
+		return
+	end
+	local t = {}
+	for k, v in pairs(v1) do
+		t[k] = v
+	end
+	t.Name = v1.ItemName or v1.Name
+	t.Amount = p2
+	t.DataID = p1
+	t.DataType = p3
+	if t.Rarity == nil then
+		t.Rarity = "Common"
+	end
+	t.Frame = nil
+	t.LayoutOrder = 0
+	return t
+end
+local function GetTab(p1, p2, p3) --[[ GetTab | Line: 114 ]]
+	if p3 == "Trading" then
+		return "Current"
+	end
+	if p2 == nil then
+		return "Weapons"
+	end
+	local v1 = p2.Event
+	if p1 == "Weapons" and v1 then
+		if v1 ~= "Christmas" and v1 ~= "Halloween" then
+			return "Current"
+		end
+		return v1
+	else
+		if p2.Season then
+			return "Current"
+		end
+		if p1 == "Weapons" then
+			return "Classic"
+		else
+			return "Current"
+		end
+	end
+end
+function t.GenerateInventoryTables(p1, p2) --[[ Line: 146 | Upvalues: t (copy), t3 (copy), Sync (copy) ]]
+	local v1 = t.CreateBlankInventory(p2)
+	for k, v in pairs(v1.Data) do
+		for k2, v5 in pairs(p1[k].Owned) do
+			local v2, v3, v4
+			v2 = if t3[k] and k2 then k2 else v5
+			local v6 = t.CreateNewItemData(v2, tonumber(v5) or 1, k)
+			if v6 then
+				if p2 == "Trading" then
+					v3 = "Current"
+					v4 = v2
+				elseif v6 == nil then
+					v3 = "Weapons"
+					v4 = v2
+				else
+					local v7 = v6.Event
+					if k == "Weapons" and v7 then
+						if v7 == "Christmas" or v7 == "Halloween" then
+							v3 = v7
+							v4 = v2
+						else
+							v3 = "Current"
+							v4 = v2
+						end
+					elseif v6.Season then
+						v3 = "Current"
+						v4 = v2
+					elseif k == "Weapons" then
+						v3 = "Classic"
+						v4 = v2
+					else
+						v3 = "Current"
+						v4 = v2
+					end
+				end
+				v1.Data[k][v3][v4] = v6
+				table.insert(v1.Sort[k][v3], v4)
+			end
+		end
+	end
+	for v12, v13 in pairs(p1.Uniques or {}) do
+		local v11
+		local BaseItem = v13.BaseItem
+		if v13.EvoEquipped then
+			local v14 = Sync.Weapons[v13.BaseItem]
+			local _ = v13.XP >= v14.Evo[1].XPRequired
+			local v15 = 1
+			if v13.XP >= v14.Evo[2].XPRequired then
+				v15 = 2
+			end
+			if v13.XP >= v14.Evo[3].XPRequired then
+				v15 = 3
+			end
+			if v13.XP >= v14.Evo[4].XPRequired then
+				v15 = 4
+			end
+			BaseItem = v14.Evo[v15].ItemName
+		end
+		local v16 = t.CreateNewItemData(BaseItem, 1, "Weapons")
+		v16.Signature = v13.Signature or ""
+		v16.Rank = v13.Rank
+		v16.EvoXP = v13.XP
+		v16.EvoEquipped = v13.EvoEquipped
+		if p2 == "Trading" then
+			v11 = "Current"
+		elseif v16 == nil then
+			v11 = "Weapons"
+		else
+			local v17 = v16.Event
+			v11 = if v17 then if v17 == "Christmas" or v17 == "Halloween" then v17 else "Current" elseif v16.Season then "Current" else "Classic"
+		end
+		v1.Data.Weapons[v11][BaseItem] = v16
+		table.insert(v1.Sort.Weapons[v11], BaseItem)
+	end
+	return v1
+end
+function t.SortTab(p1, p2, p3) --[[ Line: 203 | Upvalues: Rarities (copy) ]]
+	for k, v in pairs(p1.Sort[p2][p3]) do
+		if p1.Data[p2][p3][v] == nil then
+			table.remove(p1.Sort[p2][p3], k)
+		end
+	end
+	table.sort(p1.Sort[p2][p3], function(p12, p22) --[[ Line: 212 | Upvalues: p1 (copy), p2 (copy), p3 (copy), Rarities (ref) ]]
+		local v1 = p1.Data[p2][p3][p12]
+		local v2 = p1.Data[p2][p3][p22]
+		local Sort = Rarities[v1.Rarity].Sort
+		local Sort_2 = Rarities[v2.Rarity].Sort
+		if v1.DataID == "DefaultKnife" then
+			return true
+		end
+		if v2.DataID == "DefaultKnife" then
+			return false
+		end
+		if v2.DataID == "DefaultGun" then
+			return false
+		end
+		if v1.DataID == "DefaultGun" and v2.DataID ~= "DefaultKnife" then
+			return true
+		end
+		if v1.Rarity == v2.Rarity then
+			if v1.SortGroup and v2.SortGroup == nil then
+				return true
+			end
+			if v2.SortGroup and v1.SortGroup == nil then
+				return false
+			end
+			if v1.SortGroup and (v2.SortGroup and v1.SortGroup ~= v2.SortGroup) then
+				return v1.SortGroup < v2.SortGroup
+			elseif v1.SortGroup and (v2.SortGroup and v1.SortGroup == v2.SortGroup) then
+				return v1.SortWithinGroup < v2.SortWithinGroup
+			else
+				return v1.Name < v2.Name
+			end
+		else
+			return Sort < Sort_2
+		end
+	end)
+	for k, v in pairs(p1.Sort[p2][p3]) do
+		p1.Data[p2][p3][v].LayoutOrder = k
+		if p1.Data[p2][p3][v].Frame ~= nil then
+			p1.Data[p2][p3][v].Frame.LayoutOrder = k
+		end
+	end
+	return p1
+end
+function t.SortInventory(p1) --[[ Line: 262 | Upvalues: t (copy) ]]
+	for k, v in pairs(p1.Sort) do
+		for k2, v2 in pairs(v) do
+			p1 = t.SortTab(p1, k, k2)
+		end
+	end
+	return p1
+end
+function t.GenerateNewInventoryFrames(p1, p2, p3) --[[ Line: 274 | Upvalues: t4 (copy), t (copy), ItemModule (copy) ]]
+	for k, v in pairs(p1.Data) do
+		for k2, v2 in pairs(v) do
+			local v1 = p2:FindFirstChild(k).Items.Container:FindFirstChild(k2) or p2:FindFirstChild(k).Items.Container:FindFirstChild("Holiday").Container:FindFirstChild(k2)
+			local v22 = v1:FindFirstChild("ItemSizer") or v1.Parent.Parent:FindFirstChild("ItemSizer")
+			local v3 = if v22 then v22.AbsoluteSize.Y else nil
+			if t4[k2] then
+				local v5 = (p3 or (t.GUI.ItemGridLayout or script.ItemGridLayout)):Clone()
+				v5.Parent = v1.Container
+				v5:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() --[[ Line: 291 | Upvalues: v1 (copy), v5 (copy) ]]
+					v1.Size = UDim2.new(1, 0, 0, v5.AbsoluteContentSize.Y + 5 + 44)
+				end)
+				if v3 then
+					local CellSize = v5.CellSize
+					v5.CellSize = UDim2.new(CellSize.X.Scale, CellSize.X.Offset, 0, v3)
+				end
+			else
+				local v7 = (p3 or (t.GUI.ItemGridLayout or script.ItemGridLayout)):Clone()
+				v7.Parent = v1.Container
+				v7:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() --[[ Line: 305 | Upvalues: v1 (copy), v7 (copy) ]]
+					v1.CanvasSize = UDim2.new(0, 0, 0, v7.AbsoluteContentSize.Y + 5)
+				end)
+				if v3 then
+					local CellSize = v7.CellSize
+					v7.CellSize = UDim2.new(CellSize.X.Scale, CellSize.X.Offset, 0, v3)
+				end
+			end
+			for k3, v4 in pairs(v2) do
+				if v4.Frame == nil then
+					local v8 = script.NewItem:Clone()
+					ItemModule.DisplayItem(v8, v4, nil, true)
+					v8.Parent = v1.Container
+					v8.LayoutOrder = v4.LayoutOrder
+					p1.Data[k][k2][k3].Frame = v8
+				end
+			end
+		end
+	end
+	return p1
+end
+function t.ConnectEquipButtons() --[[ Line: 334 | Upvalues: t (copy), Sync (copy), ItemModule (copy), ProfileData (copy) ]]
+	for k, v in pairs(t.MyInventory.Data) do
+		for k2, v2 in pairs(v) do
+			for k3, v3 in pairs(v2) do
+				local Frame = v3.Frame
+				if Frame and v3.EquipConnection == nil then
+					t.MyInventory.Data[k][k2][k3].EquipConnection = Frame.Container.ActionButton.MouseButton1Click:connect(function() --[[ Line: 340 | Upvalues: v3 (copy), k (copy), Sync (ref), t (ref), ItemModule (ref), ProfileData (ref) ]]
+						if v3.ItemType == "Misc" then
+							return
+						end
+						if k == "Emotes" or k == "Toys" then
+							return
+						end
+						if k == "Weapons" then
+							local v1 = Sync.Weapons[v3.DataID]
+							local EvoBaseID = v1.EvoBaseID
+							if EvoBaseID then
+								local Evo = Sync.Weapons[EvoBaseID].Evo
+								local EvoMenu = t.GUI.EvoMenu
+								EvoMenu.Container.TitleFrame.TitleLabel.Text = v1.ItemName .. " Evo"
+								local _ = v3.EvoXP >= Evo[1].XPRequired
+								local v2 = 1
+								if v3.EvoXP >= Evo[2].XPRequired then
+									v2 = 2
+								end
+								if v3.EvoXP >= Evo[3].XPRequired then
+									v2 = 3
+								end
+								if v3.EvoXP >= Evo[4].XPRequired then
+									v2 = 4
+								end
+								for k2, v in pairs(Evo) do
+									local v32 = t.GUI.EvoMenu.Container.EvoContainer:FindFirstChild("Evo" .. k2)
+									local v4 = Sync.Weapons[v.ItemName]
+									ItemModule.DisplayItem(v32, v4, nil, true)
+									v32.ItemName.Label.Text = v4.Rarity
+									v32.Locked.Visible = v2 < k2
+									v32:SetAttribute("ItemID", v.ItemName)
+									v32:SetAttribute("ItemType", v3.ItemType)
+									v32:SetAttribute("Locked", if v2 < k2 then true else false)
+								end
+								local v8 = v2 + 1
+								if Evo[v8] == nil then
+									v8 = v2
+								end
+								EvoMenu.Container.XPFrame.XPLabel.Text = ItemModule.Commafy((math.floor(v3.EvoXP))) .. " / " .. ItemModule.Commafy(Evo[v8].XPRequired)
+								local v9 = v3.EvoXP / Evo[v8].XPRequired
+								if v9 < 0 then
+									v9 = 0
+								elseif v9 > 1 then
+									v9 = 1
+								end
+								EvoMenu.Container.XPFrame.Background.XPBar.Size = UDim2.new(v9, 0, 1, 0)
+								EvoMenu.Visible = true
+								return
+							end
+							ProfileData.Weapons.Equipped[v3.ItemType] = v3.DataID
+						else
+							for v10, v11 in ProfileData[k].Equipped do
+								if v11 == v3.DataType then
+									return
+								end
+							end
+							table.insert(ProfileData[k].Equipped, 1, v3.DataID)
+							local v12 = #ProfileData[k].Equipped
+							if ProfileData[k].Slots < v12 then
+								table.remove(ProfileData[k].Equipped, v12)
+							end
+						end
+						t.UpdateEquip(t.GUI.MyInventory.Main, t.MyInventory)
+						game.ReplicatedStorage.Remotes.Inventory.Equip:FireServer(v3.DataID, v3.DataType)
+					end)
+				end
+			end
+		end
+	end
+end
+function t.ConnectEvoMenu() --[[ Line: 413 | Upvalues: t (copy), ProfileData (copy) ]]
+	t.GUI.EvoMenu.Container.Close.MouseButton1Click:connect(function() --[[ Line: 414 | Upvalues: t (ref) ]]
+		t.GUI.EvoMenu.Visible = false
+	end)
+	for k, v in pairs(t.GUI.EvoMenu.Container.EvoContainer:GetChildren()) do
+		if v:IsA("Frame") then
+			v.Container.Button.MouseButton1Click:connect(function() --[[ Line: 420 | Upvalues: v (copy), ProfileData (ref), t (ref) ]]
+				local v1 = v:GetAttribute("ItemID")
+				local v2 = v:GetAttribute("ItemType")
+				if v:GetAttribute("Locked") == true then
+					return
+				end
+				ProfileData.Weapons.Equipped[v2] = v1
+				t.UpdateEquip(t.GUI.MyInventory.Main, t.MyInventory)
+				game.ReplicatedStorage.Remotes.Inventory.Equip:FireServer(v1, "Weapons")
+			end)
+		end
+	end
+end
+function t.GenerateInventory(p1, p2, p3, p4) --[[ Line: 436 | Upvalues: t (copy) ]]
+	return t.GenerateNewInventoryFrames(t.SortInventory((t.GenerateInventoryTables(p2, p3))), p1.Main, p4)
+end
+function t.UpdateInventory(p1, p2) --[[ Line: 447 | Upvalues: ProfileData (copy), t2 (copy), t3 (copy), Sync (copy), t (copy) ]]
+	for v1, v2 in p2.Data do
+		for v3, v4 in v2 do
+			for v6, v7 in v4 do
+				local v5
+				v5 = if v7.Rarity == "Unique" or v7.EvoEquipped then 1 else ProfileData[v1].Owned[v6]
+				for v8, v9 in ProfileData[v1].Owned do
+					if v9 == v6 then
+						v5 = 1
+					end
+				end
+				if v5 == nil or not (v5 > 0) then
+					p2.Data[v1][v3][v6].Frame:Destroy()
+					p2.Data[v1][v3][v6] = nil
+					continue
+				end
+				p2.Data[v1][v3][v6].Amount = v5
+				p2.Data[v1][v3][v6].Frame.Container.Amount.Text = v5 and v5 > 1 and "x" .. v5 or ""
+				if v7.Rarity == "Unique" then
+					p2.Data[v1][v3][v6].Frame.Container.Amount.Text = if v7.Rank then "#" .. v7.Rank or "" else ""
+				end
+			end
+		end
+	end
+	local t4 = {}
+	for v12, v13 in t2 do
+		for v17, v18 in ProfileData[v13].Owned do
+			local v14, v15, v16
+			v14 = if t3[v13] and v17 then v17 else v18
+			local v19 = tonumber(v18) or 1
+			local v20 = Sync[v13][v14]
+			if v20 then
+				if v20 == nil then
+					v15 = "Weapons"
+				else
+					local v21 = v20.Event
+					v15 = if v13 == "Weapons" and v21 then if v21 == "Christmas" or v21 == "Halloween" then v21 else "Current" elseif v20.Season then "Current" elseif v13 == "Weapons" then "Classic" else "Current"
+				end
+				if p2.Data[v13][v15][v14] == nil and v20.Rarity ~= "Unique" then
+					local v22 = t.CreateNewItemData(v14, v19, v13)
+					if v20 == nil then
+						v16 = "Weapons"
+					else
+						local v23 = v20.Event
+						v16 = if v13 == "Weapons" and v23 then if v23 == "Christmas" or v23 == "Halloween" then v23 else "Current" elseif v20.Season then "Current" elseif v13 == "Weapons" then "Classic" else "Current"
+					end
+					p2.Data[v13][v16][v14] = v22
+					table.insert(p2.Sort[v13][v15], v14)
+					t4[v13] = v15
+				end
+			end
+		end
+	end
+	if not t4 then
+		return
+	end
+	t.GenerateNewInventoryFrames(t.SortInventory(p2), p1.Main)
+	t.ConnectEquipButtons()
+end
+local t5 = {}
+function t.UpdateEquip(p1, p2) --[[ Line: 511 | Upvalues: ProfileData (copy), Sync (copy), ItemModule (copy), t (copy), t5 (copy) ]]
+	for k, v in pairs(p2.Data) do
+		if p1[k]:FindFirstChild("Equipped") then
+			for k2, v2 in pairs(p1[k].Equipped.Container:GetChildren()) do
+				if v2:FindFirstChild("Container") then
+					v2.Container.Visible = false
+				end
+			end
+			if k == "Effects" and ProfileData[k].Equipped[1] == nil then
+				p1[k].Equipped.Container.DeathEffect.Visible = false
+			end
+			for v1, v2 in ProfileData[k].Equipped do
+				if v1 ~= "Misc" then
+					local v4 = p1[k].Equipped.Container[tonumber(v1) and "Item" .. v1 or v1]
+					local v5 = Sync[k][v2]
+					if k == "Effects" and v5 ~= nil then
+						p1[k].Equipped.Container.DeathEffect.Visible = if v5.DeathModule == nil then if v5.DeathEffect == nil then false else true else true
+						p1[k].Equipped.Container.DeathEffect.Container2.EffectEnabled.Visible = if ProfileData.DeathEffect == true then true else false
+						p1[k].Equipped.Container.DeathEffect.Container2.EffectDisabled.Visible = if ProfileData.DeathEffect == false then true else false
+					end
+					if v5 ~= nil then
+						ItemModule.DisplayItem(v4.Container, v5)
+					end
+					v4.Container.Visible = if v5 == nil then false else true
+					if p2 == t.MyInventory and v4.Container:FindFirstChild("Unequip") then
+						if t5[v4] then
+							t5[v4]:disconnect()
+							t5[v4] = nil
+						end
+						t5[v4] = v4.Container.Unequip.Button.MouseButton1Click:connect(function() --[[ Line: 549 | Upvalues: ProfileData (ref), k (copy), v1 (copy), t (ref) ]]
+							table.remove(ProfileData[k].Equipped, v1)
+							t.UpdateMyEquip()
+							game.ReplicatedStorage.Remotes.Inventory.Unequip:FireServer(v1, k)
+						end)
+					end
+				end
+			end
+		end
+	end
+	local v10 = time()
+	p1.Effects.Equipped.Container.DeathEffect.Container2.EffectEnabled.MouseButton1Click:connect(function() --[[ Line: 563 | Upvalues: v10 (ref), ProfileData (ref), p1 (copy) ]]
+		if not (time() - v10 < 1) then
+			game.ReplicatedStorage.Remotes.Inventory.ToggleDeathEffects:FireServer(false)
+			ProfileData.DeathEffect = false
+			p1.Effects.Equipped.Container.DeathEffect.Container2.EffectEnabled.Visible = false
+			p1.Effects.Equipped.Container.DeathEffect.Container2.EffectDisabled.Visible = true
+			v10 = time()
+		end
+	end)
+	p1.Effects.Equipped.Container.DeathEffect.Container2.EffectDisabled.MouseButton1Click:connect(function() --[[ Line: 571 | Upvalues: v10 (ref), ProfileData (ref), p1 (copy) ]]
+		if not (time() - v10 < 1) then
+			game.ReplicatedStorage.Remotes.Inventory.ToggleDeathEffects:FireServer(true)
+			ProfileData.DeathEffect = true
+			p1.Effects.Equipped.Container.DeathEffect.Container2.EffectDisabled.Visible = false
+			p1.Effects.Equipped.Container.DeathEffect.Container2.EffectEnabled.Visible = true
+			v10 = time()
+		end
+	end)
+end
+function t.UpdateMyEquip() --[[ Line: 582 | Upvalues: t (copy) ]]
+	t.UpdateEquip(t.GUI.MyInventory.Main, t.MyInventory)
+end
+function t.ConnectNavButtons(p1, p2) --[[ Line: 587 ]]
+	local v1 = p1:GetChildren()
+	for k, v in pairs(v1) do
+		if v:IsA("TextButton") then
+			v.MouseButton1Click:connect(function() --[[ Line: 591 | Upvalues: v (copy), v1 (copy), p2 (copy) ]]
+				if v.Name == "Close" then
+					return
+				end
+				for k, v2 in pairs(v1) do
+					if v2:IsA("TextButton") then
+						v2.Style = v2.Name == v.Name and Enum.ButtonStyle.RobloxRoundDefaultButton or Enum.ButtonStyle.RobloxRoundButton
+					end
+				end
+				for k, v2 in pairs(p2:GetChildren()) do
+					v2.Visible = v2.Name == v.Name
+				end
+			end)
+		end
+	end
+end
+function t.ConnectTabButtons(p1, p2, p3, p4, p5) --[[ Line: 606 ]]
+	local v1 = if p3 then p3 else p1.Main[p2]
+	local v2 = p4 or v1.Items.Container
+	local v3 = v1:FindFirstChild("TitleBar") and v1.TitleBar.Container or (v1:FindFirstChild("Tabs") or v1.Items.Tabs)
+	local SearchText = v3.Search.Container.SearchText
+	local v4 = v3:GetChildren()
+	for k, v in pairs(v4) do
+		if not v:FindFirstChild("View") then
+			v4[k] = nil
+		end
+	end
+	for k, v in pairs(v4) do
+		local v5 = v.Name
+		v.View.MouseButton1Click:connect(function() --[[ Line: 623 | Upvalues: SearchText (copy), v4 (copy), v5 (copy), v2 (copy) ]]
+			SearchText.Text = ""
+			for k, v in pairs(v4) do
+				v.ViewBorder.Visible = v.Name == v5
+				v.BackgroundTransparency = if v.Name == v5 then 0.8 else 0.9
+			end
+			for k, v in pairs(v2:GetChildren()) do
+				v.Visible = v.Name == v5
+			end
+		end)
+	end
+end
+local v1 = nil
+function t.ConnectCodeFrame(p1) --[[ Line: 733 | Upvalues: Sync (copy), v1 (ref), t (copy) ]]
+	p1.CodeBox.Changed:connect(function() --[[ Line: 734 | Upvalues: Sync (ref), p1 (copy), v1 (ref) ]]
+		for k, v in pairs(Sync.Codes) do
+			local isText = p1.CodeBox.Text == k
+			p1.Redeem.Style = isText and Enum.ButtonStyle.RobloxRoundDefaultButton or Enum.ButtonStyle.RobloxRoundButton
+			if isText then
+				v1 = "Normal"
+				return
+			end
+		end
+		p1.CodeBox.Text = string.gsub(p1.CodeBox.Text, "%s+", "")
+		p1.CodeBox.Text = string.gsub(p1.CodeBox.Text, "~", "")
+		local v2 = if string.len(p1.CodeBox.Text) == 7 then string.sub(p1.CodeBox.Text, 4, 4) == "-" else false
+		p1.Redeem.Style = v2 and Enum.ButtonStyle.RobloxRoundDefaultButton or Enum.ButtonStyle.RobloxRoundButton
+		v1 = if v2 then "Shirt" else nil
+	end)
+	p1.Redeem.MouseButton1Click:connect(function() --[[ Line: 749 | Upvalues: t (ref), p1 (copy) ]]
+		t.Redeem(p1)
+	end)
+end
+function t.Redeem(p1) --[[ Line: 754 | Upvalues: v1 (ref), WindowService (copy) ]]
+	if v1 == nil then
+		return
+	end
+	local v2 = tostring(v1)
+	local Text = p1.CodeBox.Text
+	p1.CodeBox.Text = "Redeeming..."
+	p1.Redeem.Style = Enum.ButtonStyle.RobloxRoundButton
+	local v3, v4 = game.ReplicatedStorage.Remotes.Extras.RedeemCode:InvokeServer(Text, v2)
+	p1.CodeBox.Text = v3
+	if not v4 then
+		return
+	end
+	for k, v in pairs(v4) do
+		_G.NewItem(v.ID, "You Got...", WindowService:GetFrame("Inventory"), v.Type)
+	end
+end
+function t.ConnectPetNaming(p1) --[[ Line: 775 | Upvalues: ProfileData (copy) ]]
+	p1.PetNameBox.Text = ProfileData.PetName
+	p1.Confirm.MouseButton1Click:connect(function() --[[ Line: 778 | Upvalues: p1 (copy), ProfileData (ref) ]]
+		local Text = p1.PetNameBox.Text
+		if string.len(Text) <= 20 then
+			ProfileData.PetName = Text
+			game.ReplicatedStorage.Remotes.Inventory.RenamePet:FireServer(Text)
+		else
+			p1.PetNameBox.Text = "Name too long"
+		end
+	end)
+end
+return t
